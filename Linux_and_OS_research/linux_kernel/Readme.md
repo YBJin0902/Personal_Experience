@@ -875,20 +875,81 @@ flowchart LR
 先來說明幾個 Virtual Address 的用途：
 
 1. Process Isolation：
+   - 進程隔離，是一種電腦安全和作業系統機制，它使正在運行的程式彼此隔離。
+   - 透過為每個進程分配獨立的虛擬記憶體空間，作業系統可以防止一個程式讀取或寫入另一個程式的資料。
 
+2. Memory Protection：
+   - 記憶體保護是一套軟硬體機制，防止程式崩潰或存取不應存取的記憶體。
+   - 它利用電腦處理器和作業系統來設定讀取、寫入或運行電腦記憶體代碼的規則。
+   - 每個程式都有自己的虛擬位址空間。程式無法存取或存取其他程式的記憶體。
+
+3. Virtual Address Space 不等於 Physical Address Space
+
+從上面的各項舉例與說明來看，其實可以很直白的知道說 Virtual Memory 與 Physical Memory 之間有相對應的隔離，主要就是為了保護一個 OS 上我們的記憶體與進程，若是所有的進程或是程式在存取的都是 Physical Address，那首先我們都需要超大的記憶體，與一個近乎完美的紀體體排程系統，但想當然這是不合理的~
+
+</br>
+
+#### Linux Memory 的基本單位：Page
+
+這邊如果有寫過 Flash 應該就會很好懂，其實簡單來說一個較大型的記憶體基本上都會以 Page 來管理，那 1 Page = 4KiB。
+
+那前面提到 Virtual Memory 與 Physical Memory 是有一種對應關係的。首先，我們需要先知道，Virtual Address Space 會被切成 Virtual Pages，而 Physical RAM 會被切成 Physiacl Page Frames，可以理解成：
+
+```mermaid
+flowchart LR
+    subgraph VA[Virtual Address Space]
+        V1[Virtual Page 0]
+        V2[Virtual Page 1]
+        V3[Virtual Page 2]
+    end
+
+    subgraph PA[Physical RAM]
+        P1[Page Frame 120]
+        P2[Page Frame 508]
+        P3[Page Frame 900]
+    end
+
+    V1 --> P2
+    V2 --> P1
+    V3 --> P3
+```
+
+</br>
+
+#### Physical Memory 的組織
+
+Physical Memory 並不是全部丟進同一個 List，Linux 會根據 NUMA、Hradware limitation、DMA requirement、Memory type 進行分層。
+
+基本上可以這樣看：
+
+```mermaid
+flowchart TB
+    RAM[Physical Memory]
+    RAM --> NODE0[NUMA Node 0]
+    RAM --> NODE1[NUMA Node 1]
+
+    NODE0 --> Z0DMA[ZONE_DMA / DMA32]
+    NODE0 --> Z0NORMAL[ZONE_NORMAL]
+    NODE0 --> Z0MOV[ZONE_MOVABLE]
+
+    NODE1 --> Z1NORMAL[ZONE_NORMAL]
+    NODE1 --> Z1MOV[ZONE_MOVABLE]
+
+    Z0NORMAL --> PAGE[Physical Pages]
+```
 
 
 </br>
 
-### 4 ) 
+### 4 ) File System
 
 </br>
 
-### 5 ) 
+### 5 ) Device control
 
 </br>
 
-### 6 ) 
+### 6 ) Networking
 
 </br>
 
