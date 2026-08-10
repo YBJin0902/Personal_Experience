@@ -322,7 +322,7 @@ Xilinx 這一個 DPU 的 IP 基本上是針對 CNN 去做設計的，所以在�
     - AXI HP2 FPD：32 Data Width
     
 接下來是 Master 的部分，只需要挑選其中一條 Bus 設定 32 Data Width 就可以。
-
+ 
 </br>
 
 IP 設定基本這邊就完成了，接下來是接線的部分
@@ -335,18 +335,169 @@ IP 設定基本這邊就完成了，接下來是接線的部分
 
 </br>
 
+到這邊基本上就算是 Vivado 專案建置完成。
+
+可以先點 Validata Design (F6) 先測看看有沒有錯誤的地方。
+
+</br>
+
 ---
 
+### Step 4. Address Editor
+
+根據官方文件，我們需要先檢查一下 DPU 這個 IP 的 Address 。
+
+有很多網路上的文件有說，要直接填入多少，但個人實測發現其實可以不用填入值，直接讓 Vivado 幫我們 Assigned All 就可以了。
+
+</br>
+
+---
+
+這邊就算是建置完成了，直接點 Generate Bitstream 就可以。
+
+輸出 xsa 文件時要記得 include bitstream。
 
 </br>
 
 # Petalinux
 
+由於我們採用的是 Vivado Flow 所以官網直接給的 vitis ai 測試程式我們無法直接使用。
+
+需要先自行撰寫 Device tree 讓 Linux 抓到這個設備才可以。
+
+<font color='red' size='3'>Notice : 這邊建置專案就不贅述了，有需要可以看 [Petalinux 教學](../Petalinux/Readme.md)</font>
+
+</br>
+
+### Step 1. 設備樹確認
+
+這邊直接先把專案的設備樹 build 出來
+
+```bash
+petalinux-build -c device-tree
+```
+
+</br>
+
+編譯完成後，先到 `image/linux/` 找 `system.dtb` ，我們需要先反編成我們看得懂的
+
+```bash
+dtc -I dtb -O dts -o out.dts system.dtb
+```
+
+</br>
+
+可以直接搜尋 dpu 的所在區塊，會像以下描述：
+
+```dts
+dpuczdx8g@400000000 {
+    clock-names = "s_axi_aclk\0dpu_2x_clk\0m_axi_dpu_aclk";
+    clocks = <0x04 0x47 0x21 0x22>;
+    compatible = "xlnx,dpuczdx8g-4.1";
+    interrupt-names = "dpu0_interrupt\0sfm_interrupt";
+    interrupt-parent = <0x05>;
+    interrupts = <0x00 0x59 0x04 0x00 0x5a 0x04>;
+    reg = <0x04 0x00 0x00 0x1000000>;
+    phandle = <0x7b>;
+};
+```
+
+這邊就是基本 DPU 會有的，我們現在需要加入一些設定將其補齊。
+
+```dts
+&dpuczdx8g {
+    status = "okay";
+    base-addr = <0x0 0x80000000>;
+
+    dpucore {
+        compatible = "xilinx,dpucore";
+        interrupt-parent = <&gic>;
+        interrupts = <0x00 0x59 0x04>;
+        core-num = <0x1>;
+    };
+
+    softmax {
+        compatible = "xilinx, smfc";
+        interrupt-parent = <&gic>;
+        interrupts = <0x00 0x5a 0x04>;
+        core-num = <0x01>;
+    };
+};
+```
+
+需要注意的是需要將中斷的號碼分清楚，原本的 `interrupts = <0x00 0x59 0x04 0x00 0x5a 0x04>;` 是有包含 DPU data bus 與 sfm data bus 兩個中斷的，所以根據自己的 dts 去填寫需要的。
+
+這邊需要填寫 `base-addr = <0x0 0x80000000>;` ，這是根據官方文件說明中驅動需要的 base address。
+
+</br>
+
+---
+
+### Step 2. Linux Kernel 與驅動
+
+先至 Vitis 官方 Github 去下載需要的 recipes，這份專案所使用的是 [Vitis AI 3.5](https://github.com/Xilinx/Vitis-AI/releases#release-v3.5)
+
+解壓縮後到 `Vitis-AI-3.5/src/vai_petalinux_recipes` 裡面會有兩個我們需要的 recipes，直接複製到 Petalinux meta-user 即可。
+
+之後到 `recipes-vitis-ai/vart` 裡面會有兩個 bitbake 檔案，後綴有 vivado 代表是 vivado flow 所以我們只需要留有其中一個即可。</br>
+直接將 `vart_3.5.bb` 刪除，接著把 `vart_3.5_vivado.bb` 改名成 `vart_3.5.bb` 即可。
+
+到這邊驅動安裝好了。
+
+</br>
+
+接下來是 Kernel 有一些我們需要的套件。
+
+有很多方式可以加 Kernel 我這裡直接給 cfg。
+
+```cfg
+CONFIG_XILINX_DPU=y
+CONFIG_DRM_TTM=y
+CONFIG_DRM_BUDDY=y
+CONFIG_DRM_TTM_HELPER=y
+CONFIG_DRM_SCHED=y
+CONFIG_DRM_AMDGPU=y
+```
+
+</br>
+
+---
+
+### Step 3. rootfs
+
+接下來是需要在 rootfs 中加入的選項
+
+```config
+CONFIG_vitis-ai-library
+CONFIG_vitis-ai-library-dev
+CONFIG_vitis-ai-library-dbg
+CONFIG_xrt
+CONFIG_zocl
+```
+
+可以直接到 `petalinux-config -c rootfs` 以圖形介面進行勾選。
+
+</br>
+
+---
+
+### Step 5. 測試
+
+在 petalinux 開機後，可以在 terminal 輸入 `xdputil query`，這會輸出設備的詳細資訊。
+
+![petalinux test dpu cmd](images/petalinux-test-dpu.png)
+
+看到像圖片這樣有資訊出來就代表成功了，接下來就可以開始使用了。
+
+</br>
+
+---
+
+# 參考
 
 
 </br>
 
-# 參考
-
+# 專案目錄
 
 </br>
