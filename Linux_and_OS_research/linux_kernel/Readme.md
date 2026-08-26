@@ -76,7 +76,10 @@ UML 所使用的檔案系統對 Host Linux 來說也不過只是單純的檔案�
 
 </br>
 
-安裝參考：[UML 安裝](UML-tool-install.md)
+安裝參考：
+
+- [Windows + Docker Desktop 架設 UML](UML-on-Windows-Docker.md)（建議先從這裡開始）
+- [Ubuntu 原生環境安裝 UML](UML-tool-install.md)
 
 </br>
 
@@ -1053,6 +1056,6 @@ Linux 官方對 AArch64 boot protocol 所列的最低要求也包含：
 
 如何去實作一個 Kernel Driver 呢 ?
 
-其實我悶需要先判斷自己需要的是甚麼，以匯流排周邊來說我們需要的可能就是 Driver 去控制周邊的 pin 同時也包含 input/output
+其實我們需要先判斷自己需要的是甚麼，以匯流排周邊來說我們需要的可能就是 Driver 去控制周邊的 pin 同時也包含 input/output
 
 </br>
