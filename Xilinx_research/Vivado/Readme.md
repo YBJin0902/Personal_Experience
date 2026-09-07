@@ -169,41 +169,82 @@ Step 3. Default Part
 
 基本都是先加入自己的 MPSoC / FPGA 區塊為主。
 
+</br>
 
+---
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+</br>
 
 # 細項說明與筆記部份
+
+這邊說明我遇到過的問題
+
+</br>
+
+# Vivado 編譯時會卡住
+
+大部分都是直接停在 sync 的階段。
+
+有時候重新開啟 vivado 就可以解決問題，有時候不行。
+
+</br>
+
+以下是我的解決方案：
+
+```
+command 都在 TCL Console 操作
+```
+
+### Step 1. 檢查 IP 使否沒有更新
+
+有時候沒有更新的 IP 會讓這一階段卡住，或是報錯先檢查一下。
+
+</br>
+
+### Step 2. 檢查 Block Design 是否正常
+
+```bash
+set bd [get_files "你的 bd 路徑"]
+
+generate_target all $bd
+
+```
+
+如果出現 `Generated targets are already up-to-date` 就代表沒問題。
+
+</br>
+
+### Step 3. 刪除 Vivado Generate Cache
+
+先關閉整個 Vivado，要進工作管理員確認一下。
+
+進專案資料夾刪除以下資料夾：
+- .Xil
+- 專案名稱.cache
+- 專案名稱.gen
+- 專案名稱.ip_user_files
+
+接著再重新開啟 Vivado 專案。
+
+</br>
+
+### Step 4. 重新初始化一次專案
+
+```bash
+update_ip_catalog
+
+set bd [get_files "你的 bd 路徑"]
+
+reset_target all $bd
+
+generate_target all $bd
+
+export_ip_user_files -of_objects $bd -no_script -sync -force
+
+```
+
+</br>
+
+之後再重新一次 sync 基本就沒問題了。
+
+</br>
