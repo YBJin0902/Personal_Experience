@@ -1,0 +1,133 @@
+{
+  "op_index": 4,
+  "op_name": "CONV_2D",
+  "input_tensor": {
+    "index": 17,
+    "name": "tiny_zone_cnn_v2/res_relu1/Relu;tiny_zone_cnn_v2/res_conv1/BiasAdd;tiny_zone_cnn_v2/res_conv2/Conv2D;tiny_zone_cnn_v2/res_conv1/Conv2D;tiny_zone_cnn_v2/res_conv1/BiasAdd/ReadVariableOp",
+    "shape": [
+      1,
+      8,
+      24,
+      8
+    ],
+    "dtype": "int8",
+    "scale": 0.006431008689105511,
+    "zero_point": -128
+  },
+  "weight_tensor": {
+    "index": 7,
+    "name": "tiny_zone_cnn_v2/res_conv2/Conv2D",
+    "shape": [
+      8,
+      3,
+      3,
+      8
+    ],
+    "dtype": "int8",
+    "layout": "OHWI",
+    "scales": [
+      0.0048925550654530525,
+      0.0038421230856329203,
+      0.006343499757349491,
+      0.005198564380407333,
+      0.003315338399261236,
+      0.005154762417078018,
+      0.0031724872533231974,
+      0.003618591697886586
+    ],
+    "zero_points": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "quantized_dimension": 0
+  },
+  "bias_tensor": {
+    "index": 6,
+    "name": "tiny_zone_cnn_v2/res_conv2/BiasAdd/ReadVariableOp",
+    "shape": [
+      8
+    ],
+    "dtype": "int32",
+    "quantization": {
+      "scales": [
+        3.146406379528344e-05,
+        2.4708726414246485e-05,
+        4.079510108567774e-05,
+        3.343201387906447e-05,
+        2.1320969608495943e-05,
+        3.315032154205255e-05,
+        2.0402292648213916e-05,
+        2.3271195459528826e-05
+      ],
+      "zero_points": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "quantized_dimension": 0
+    }
+  },
+  "output_tensor": {
+    "index": 18,
+    "name": "tiny_zone_cnn_v2/res_conv2/BiasAdd;tiny_zone_cnn_v2/res_conv2/Conv2D;tiny_zone_cnn_v2/res_conv2/BiasAdd/ReadVariableOp",
+    "shape": [
+      1,
+      8,
+      24,
+      8
+    ],
+    "dtype": "int8",
+    "scale": 0.016215253621339798,
+    "zero_point": 7
+  },
+  "requantization": {
+    "real_multiplier": [
+      0.0019403991372942842,
+      0.0015237952809939836,
+      0.0025158473010354647,
+      0.0020617631695428037,
+      0.0013148712040442635,
+      0.002044391205258508,
+      0.0012582160950814782,
+      0.00143514219357063
+    ],
+    "quantized_multiplier_q31": [
+      2133491414,
+      1675430630,
+      1383101681,
+      1133466289,
+      1445716178,
+      1123915951,
+      1383423227,
+      1577955529
+    ],
+    "shift": [
+      -9,
+      -9,
+      -8,
+      -8,
+      -9,
+      -8,
+      -9,
+      -9
+    ],
+    "formula": "real ~= q31 * 2^shift / 2^31"
+  },
+  "files": {
+    "weight_npy": "weights/op004_tiny_zone_cnn_v2_res_conv2_BiasAdd_tiny_zone_cnn_v2_res_conv2_Conv2D_tiny_zone_c_weight.npy",
+    "weight_mem": "weights/op004_tiny_zone_cnn_v2_res_conv2_BiasAdd_tiny_zone_cnn_v2_res_conv2_Conv2D_tiny_zone_c_weight.mem",
+    "bias_npy": "bias/op004_tiny_zone_cnn_v2_res_conv2_BiasAdd_tiny_zone_cnn_v2_res_conv2_Conv2D_tiny_zone_c_bias.npy",
+    "bias_mem": "bias/op004_tiny_zone_cnn_v2_res_conv2_BiasAdd_tiny_zone_cnn_v2_res_conv2_Conv2D_tiny_zone_c_bias.mem"
+  }
+}

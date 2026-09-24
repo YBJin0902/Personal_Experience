@@ -1,0 +1,10 @@
+{
+  "parameters": 1692,
+  "test_mae": 0.009675178676843643,
+  "test_rmse": 0.013110392726957798,
+  "test_max_abs_error": 0.07023242115974426,
+  "prediction_min": 0.01673063263297081,
+  "prediction_max": 1.0,
+  "prediction_mean": 0.4869101047515869,
+  "all_zero": false
+}

@@ -1,0 +1,18 @@
+{
+  "samples_available": 100,
+  "samples_tested": 100,
+  "samples_passed": 100,
+  "samples_failed": 0,
+  "failed_sample_indices": [],
+  "all_samples_exact": true,
+  "golden_samples_kept": [
+    0,
+    1,
+    2,
+    10,
+    25,
+    50,
+    75,
+    99
+  ]
+}

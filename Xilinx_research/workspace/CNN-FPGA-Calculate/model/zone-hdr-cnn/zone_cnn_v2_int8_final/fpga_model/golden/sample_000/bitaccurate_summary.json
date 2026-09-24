@@ -1,0 +1,27 @@
+{
+  "sample_index": 0,
+  "compared_operator_count": 12,
+  "total_mismatch_count": 17,
+  "failed_ops": [
+    4,
+    5,
+    6,
+    7
+  ],
+  "all_operator_tensors_exact": false,
+  "final_output": {
+    "name": "FINAL_OUTPUT",
+    "shape_match": true,
+    "shape": [
+      1,
+      8,
+      24,
+      1
+    ],
+    "mismatch_count": 0,
+    "element_count": 192,
+    "max_abs_diff": 0,
+    "mean_abs_diff": 0.0,
+    "exact_match": true
+  }
+}

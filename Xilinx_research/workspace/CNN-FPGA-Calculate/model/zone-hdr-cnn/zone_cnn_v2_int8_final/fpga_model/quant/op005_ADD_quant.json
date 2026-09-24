@@ -1,0 +1,64 @@
+{
+  "op_index": 5,
+  "op_name": "ADD",
+  "input_a": {
+    "index": 16,
+    "name": "tiny_zone_cnn_v2/relu1/Relu;tiny_zone_cnn_v2/conv1/BiasAdd;tiny_zone_cnn_v2/res_conv2/Conv2D;tiny_zone_cnn_v2/conv1/Conv2D;tiny_zone_cnn_v2/conv1/BiasAdd/ReadVariableOp",
+    "shape": [
+      1,
+      8,
+      24,
+      8
+    ],
+    "dtype": "int8",
+    "quantization": {
+      "scales": [
+        0.009376383386552334
+      ],
+      "zero_points": [
+        -128
+      ],
+      "quantized_dimension": 0
+    }
+  },
+  "input_b": {
+    "index": 18,
+    "name": "tiny_zone_cnn_v2/res_conv2/BiasAdd;tiny_zone_cnn_v2/res_conv2/Conv2D;tiny_zone_cnn_v2/res_conv2/BiasAdd/ReadVariableOp",
+    "shape": [
+      1,
+      8,
+      24,
+      8
+    ],
+    "dtype": "int8",
+    "quantization": {
+      "scales": [
+        0.016215253621339798
+      ],
+      "zero_points": [
+        7
+      ],
+      "quantized_dimension": 0
+    }
+  },
+  "output": {
+    "index": 19,
+    "name": "tiny_zone_cnn_v2/res_out_relu/Relu;tiny_zone_cnn_v2/res_add/add",
+    "shape": [
+      1,
+      8,
+      24,
+      8
+    ],
+    "dtype": "int8",
+    "quantization": {
+      "scales": [
+        0.012561915442347527
+      ],
+      "zero_points": [
+        -128
+      ],
+      "quantized_dimension": 0
+    }
+  }
+}

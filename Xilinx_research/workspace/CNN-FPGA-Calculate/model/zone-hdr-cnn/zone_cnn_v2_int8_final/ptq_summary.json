@@ -1,0 +1,44 @@
+{
+  "model": "model/zone_cnn_v2/zone_cnn_best.h5",
+  "cache": "model/zone_cnn_v1/zone_dataset_cache.npz",
+  "calibration_samples": 400,
+  "model_input_shape": [
+    8,
+    24,
+    3
+  ],
+  "model_output_shape": [
+    8,
+    24,
+    1
+  ],
+  "parameters": 1692,
+  "tflite_size_bytes": 8432,
+  "input_quantization": {
+    "dtype": "<class 'numpy.uint8'>",
+    "scale": 0.003921568859368563,
+    "zero_point": 0
+  },
+  "output_quantization": {
+    "dtype": "<class 'numpy.uint8'>",
+    "scale": 0.003921568859368563,
+    "zero_point": 0
+  },
+  "fp32_vs_gt": {
+    "mae": 0.009675178676843643,
+    "rmse": 0.013110392726957798,
+    "max_abs_error": 0.07023242115974426
+  },
+  "int8_vs_gt": {
+    "mae": 0.010115586221218109,
+    "rmse": 0.013516316190361977,
+    "max_abs_error": 0.07080452144145966
+  },
+  "int8_vs_fp32": {
+    "mae": 0.0024615239817649126,
+    "rmse": 0.0030071556102484465,
+    "max_abs_error": 0.009550690650939941
+  },
+  "mae_increase_percent": 4.551931897945494,
+  "rmse_increase_percent": 3.0961960626054497
+}

@@ -1,0 +1,12 @@
+OP9 MINIMUM
+inputs=[22, 1]
+outputs=[23]
+
+OP10 RELU
+inputs=[23]
+outputs=[24]
+
+OP11 QUANTIZE
+inputs=[24]
+outputs=[25]
+

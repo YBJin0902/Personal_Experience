@@ -1,0 +1,84 @@
+{
+  "op_index": 1,
+  "op_name": "CONV_2D",
+  "input_tensor": {
+    "index": 14,
+    "name": "tfl.quantize",
+    "shape": [
+      1,
+      8,
+      24,
+      3
+    ],
+    "dtype": "int8",
+    "scale": 0.003921568859368563,
+    "zero_point": -128
+  },
+  "weight_tensor": {
+    "index": 13,
+    "name": "tiny_zone_cnn_v2/baseline_backlight/Conv2D",
+    "shape": [
+      1,
+      1,
+      1,
+      3
+    ],
+    "dtype": "int8",
+    "layout": "OHWI",
+    "scales": [
+      0.005511811003088951
+    ],
+    "zero_points": [
+      0
+    ],
+    "quantized_dimension": 0
+  },
+  "bias_tensor": {
+    "index": 12,
+    "name": "tiny_zone_cnn_v2/backlight_correction/Conv2D",
+    "shape": [
+      1
+    ],
+    "dtype": "int32",
+    "quantization": {
+      "scales": [
+        2.1614945580950007e-05
+      ],
+      "zero_points": [
+        0
+      ],
+      "quantized_dimension": 0
+    }
+  },
+  "output_tensor": {
+    "index": 15,
+    "name": "tiny_zone_cnn_v2/baseline_backlight/Conv2D1",
+    "shape": [
+      1,
+      8,
+      24,
+      1
+    ],
+    "dtype": "int8",
+    "scale": 0.003921568859368563,
+    "zero_point": -128
+  },
+  "requantization": {
+    "real_multiplier": [
+      0.005511811003088951
+    ],
+    "quantized_multiplier_q31": [
+      1515075072
+    ],
+    "shift": [
+      -7
+    ],
+    "formula": "real ~= q31 * 2^shift / 2^31"
+  },
+  "files": {
+    "weight_npy": "weights/op001_tiny_zone_cnn_v2_baseline_backlight_Conv2D1_weight.npy",
+    "weight_mem": "weights/op001_tiny_zone_cnn_v2_baseline_backlight_Conv2D1_weight.mem",
+    "bias_npy": "bias/op001_tiny_zone_cnn_v2_baseline_backlight_Conv2D1_bias.npy",
+    "bias_mem": "bias/op001_tiny_zone_cnn_v2_baseline_backlight_Conv2D1_bias.mem"
+  }
+}

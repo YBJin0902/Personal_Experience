@@ -1,0 +1,105 @@
+{
+  "op_index": 6,
+  "op_name": "CONV_2D",
+  "input_tensor": {
+    "index": 19,
+    "name": "tiny_zone_cnn_v2/res_out_relu/Relu;tiny_zone_cnn_v2/res_add/add",
+    "shape": [
+      1,
+      8,
+      24,
+      8
+    ],
+    "dtype": "int8",
+    "scale": 0.012561915442347527,
+    "zero_point": -128
+  },
+  "weight_tensor": {
+    "index": 5,
+    "name": "tiny_zone_cnn_v2/conv_reduce/Conv2D",
+    "shape": [
+      4,
+      3,
+      3,
+      8
+    ],
+    "dtype": "int8",
+    "layout": "OHWI",
+    "scales": [
+      0.004630584269762039,
+      0.006649376824498177,
+      0.006536528468132019,
+      0.00502215838059783
+    ],
+    "zero_points": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "quantized_dimension": 0
+  },
+  "bias_tensor": {
+    "index": 4,
+    "name": "tiny_zone_cnn_v2/conv_reduce/BiasAdd/ReadVariableOp",
+    "shape": [
+      4
+    ],
+    "dtype": "int32",
+    "quantization": {
+      "scales": [
+        5.816900738864206e-05,
+        8.352891018148512e-05,
+        8.211132080759853e-05,
+        6.308792944764718e-05
+      ],
+      "zero_points": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "quantized_dimension": 0
+    }
+  },
+  "output_tensor": {
+    "index": 20,
+    "name": "tiny_zone_cnn_v2/relu_reduce/Relu;tiny_zone_cnn_v2/conv_reduce/BiasAdd;tiny_zone_cnn_v2/conv_reduce/Conv2D;tiny_zone_cnn_v2/conv_reduce/BiasAdd/ReadVariableOp",
+    "shape": [
+      1,
+      8,
+      24,
+      4
+    ],
+    "dtype": "int8",
+    "scale": 0.008533775806427002,
+    "zero_point": -128
+  },
+  "requantization": {
+    "real_multiplier": [
+      0.006816327187973084,
+      0.009788036539551891,
+      0.009621921147885293,
+      0.007392733339401044
+    ],
+    "quantized_multiplier_q31": [
+      1873657750,
+      1345257499,
+      1322426773,
+      2032099067
+    ],
+    "shift": [
+      -7,
+      -6,
+      -6,
+      -7
+    ],
+    "formula": "real ~= q31 * 2^shift / 2^31"
+  },
+  "files": {
+    "weight_npy": "weights/op006_tiny_zone_cnn_v2_relu_reduce_Relu_tiny_zone_cnn_v2_conv_reduce_BiasAdd_tiny_zone_weight.npy",
+    "weight_mem": "weights/op006_tiny_zone_cnn_v2_relu_reduce_Relu_tiny_zone_cnn_v2_conv_reduce_BiasAdd_tiny_zone_weight.mem",
+    "bias_npy": "bias/op006_tiny_zone_cnn_v2_relu_reduce_Relu_tiny_zone_cnn_v2_conv_reduce_BiasAdd_tiny_zone_bias.npy",
+    "bias_mem": "bias/op006_tiny_zone_cnn_v2_relu_reduce_Relu_tiny_zone_cnn_v2_conv_reduce_BiasAdd_tiny_zone_bias.mem"
+  }
+}

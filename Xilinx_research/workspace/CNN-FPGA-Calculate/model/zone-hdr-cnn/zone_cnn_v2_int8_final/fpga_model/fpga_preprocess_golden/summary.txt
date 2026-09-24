@@ -1,0 +1,7 @@
+Best candidate: nearest+Y_nearest+F_half_up
+Total values: 57600
+Exact: 54248
+Within 1: 57600
+Within 2: 57600
+Max abs error: 1
+MAE: 0.058194444444444444

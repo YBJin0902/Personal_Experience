@@ -1,0 +1,39 @@
+{
+  "sample_index": 0,
+  "op_index": 4,
+  "op_name": "CONV_2D",
+  "tensor_index": 18,
+  "mismatch_count": 4,
+  "max_abs_diff": 1,
+  "mismatch_coordinates": [
+    {
+      "batch": 0,
+      "y": 0,
+      "x": 15,
+      "channel": 2
+    },
+    {
+      "batch": 0,
+      "y": 1,
+      "x": 5,
+      "channel": 5
+    },
+    {
+      "batch": 0,
+      "y": 4,
+      "x": 12,
+      "channel": 0
+    },
+    {
+      "batch": 0,
+      "y": 7,
+      "x": 8,
+      "channel": 7
+    }
+  ],
+  "rounding_variant_match_counts": {
+    "gemmlowp": 0,
+    "half_up": 0,
+    "trunc": 4
+  }
+}

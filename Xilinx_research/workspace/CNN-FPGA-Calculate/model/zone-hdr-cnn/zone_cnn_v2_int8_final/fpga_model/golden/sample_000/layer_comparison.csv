@@ -1,0 +1,13 @@
+op_index,op_name,tensor_index,tensor_name,dtype,shape_match,mismatch_count,element_count,max_abs_diff,mean_abs_diff,exact_match
+0,QUANTIZE,14,tfl.quantize,<class 'numpy.int8'>,True,0,576,0,0.0,True
+1,CONV_2D,15,tiny_zone_cnn_v2/baseline_backlight/Conv2D1,<class 'numpy.int8'>,True,0,192,0,0.0,True
+2,CONV_2D,16,tiny_zone_cnn_v2/relu1/Relu;tiny_zone_cnn_v2/conv1/BiasAdd;tiny_zone_cnn_v2/res_conv2/Conv2D;tiny_zone_cnn_v2/conv1/Conv2D;tiny_zone_cnn_v2/conv1/BiasAdd/ReadVariableOp,<class 'numpy.int8'>,True,0,1536,0,0.0,True
+3,CONV_2D,17,tiny_zone_cnn_v2/res_relu1/Relu;tiny_zone_cnn_v2/res_conv1/BiasAdd;tiny_zone_cnn_v2/res_conv2/Conv2D;tiny_zone_cnn_v2/res_conv1/Conv2D;tiny_zone_cnn_v2/res_conv1/BiasAdd/ReadVariableOp,<class 'numpy.int8'>,True,0,1536,0,0.0,True
+4,CONV_2D,18,tiny_zone_cnn_v2/res_conv2/BiasAdd;tiny_zone_cnn_v2/res_conv2/Conv2D;tiny_zone_cnn_v2/res_conv2/BiasAdd/ReadVariableOp,<class 'numpy.int8'>,True,4,1536,1,0.0026041666666666665,False
+5,ADD,19,tiny_zone_cnn_v2/res_out_relu/Relu;tiny_zone_cnn_v2/res_add/add,<class 'numpy.int8'>,True,2,1536,1,0.0013020833333333333,False
+6,CONV_2D,20,tiny_zone_cnn_v2/relu_reduce/Relu;tiny_zone_cnn_v2/conv_reduce/BiasAdd;tiny_zone_cnn_v2/conv_reduce/Conv2D;tiny_zone_cnn_v2/conv_reduce/BiasAdd/ReadVariableOp,<class 'numpy.int8'>,True,7,768,1,0.009114583333333334,False
+7,CONV_2D,21,tiny_zone_cnn_v2/backlight_correction/BiasAdd;tiny_zone_cnn_v2/backlight_correction/Conv2D;tiny_zone_cnn_v2/backlight_correction/BiasAdd/ReadVariableOp,<class 'numpy.int8'>,True,4,192,1,0.020833333333333332,False
+8,ADD,22,tiny_zone_cnn_v2/backlight_output/Relu;tiny_zone_cnn_v2/baseline_plus_correction/add,<class 'numpy.int8'>,True,0,192,0,0.0,True
+9,MINIMUM,23,tiny_zone_cnn_v2/backlight_output/clip_by_value/Minimum,<class 'numpy.int8'>,True,0,192,0,0.0,True
+10,RELU,24,StatefulPartitionedCall:01,<class 'numpy.int8'>,True,0,192,0,0.0,True
+11,QUANTIZE,25,StatefulPartitionedCall:0,<class 'numpy.uint8'>,True,0,192,0,0.0,True

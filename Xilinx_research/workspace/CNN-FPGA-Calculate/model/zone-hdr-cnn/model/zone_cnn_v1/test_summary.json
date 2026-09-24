@@ -1,0 +1,17 @@
+{
+  "parameters": 1689,
+  "test_mae": 0.4878520667552948,
+  "test_rmse": 0.5361552238464355,
+  "test_max_abs_error": 0.9999848008155823,
+  "grid": [
+    8,
+    24
+  ],
+  "input_channels": [
+    "mean_y",
+    "max_y",
+    "variance_y"
+  ],
+  "gt_mean_weight": 0.7,
+  "gt_max_weight": 0.30000000000000004
+}

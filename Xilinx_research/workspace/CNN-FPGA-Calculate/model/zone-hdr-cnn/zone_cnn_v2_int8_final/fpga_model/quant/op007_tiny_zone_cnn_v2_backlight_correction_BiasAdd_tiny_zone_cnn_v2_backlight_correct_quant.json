@@ -1,0 +1,84 @@
+{
+  "op_index": 7,
+  "op_name": "CONV_2D",
+  "input_tensor": {
+    "index": 20,
+    "name": "tiny_zone_cnn_v2/relu_reduce/Relu;tiny_zone_cnn_v2/conv_reduce/BiasAdd;tiny_zone_cnn_v2/conv_reduce/Conv2D;tiny_zone_cnn_v2/conv_reduce/BiasAdd/ReadVariableOp",
+    "shape": [
+      1,
+      8,
+      24,
+      4
+    ],
+    "dtype": "int8",
+    "scale": 0.008533775806427002,
+    "zero_point": -128
+  },
+  "weight_tensor": {
+    "index": 3,
+    "name": "tiny_zone_cnn_v2/backlight_correction/Conv2D1",
+    "shape": [
+      1,
+      1,
+      1,
+      4
+    ],
+    "dtype": "int8",
+    "layout": "OHWI",
+    "scales": [
+      0.00030736252665519714
+    ],
+    "zero_points": [
+      0
+    ],
+    "quantized_dimension": 0
+  },
+  "bias_tensor": {
+    "index": 2,
+    "name": "tiny_zone_cnn_v2/backlight_correction/BiasAdd/ReadVariableOp",
+    "shape": [
+      1
+    ],
+    "dtype": "int32",
+    "quantization": {
+      "scales": [
+        2.6229629384033615e-06
+      ],
+      "zero_points": [
+        0
+      ],
+      "quantized_dimension": 0
+    }
+  },
+  "output_tensor": {
+    "index": 21,
+    "name": "tiny_zone_cnn_v2/backlight_correction/BiasAdd;tiny_zone_cnn_v2/backlight_correction/Conv2D;tiny_zone_cnn_v2/backlight_correction/BiasAdd/ReadVariableOp",
+    "shape": [
+      1,
+      8,
+      24,
+      1
+    ],
+    "dtype": "int8",
+    "scale": 0.0004292583907954395,
+    "zero_point": -17
+  },
+  "requantization": {
+    "real_multiplier": [
+      0.006110452235801147
+    ],
+    "quantized_multiplier_q31": [
+      1679628321
+    ],
+    "shift": [
+      -7
+    ],
+    "formula": "real ~= q31 * 2^shift / 2^31"
+  },
+  "files": {
+    "weight_npy": "weights/op007_tiny_zone_cnn_v2_backlight_correction_BiasAdd_tiny_zone_cnn_v2_backlight_correct_weight.npy",
+    "weight_mem": "weights/op007_tiny_zone_cnn_v2_backlight_correction_BiasAdd_tiny_zone_cnn_v2_backlight_correct_weight.mem",
+    "bias_npy": "bias/op007_tiny_zone_cnn_v2_backlight_correction_BiasAdd_tiny_zone_cnn_v2_backlight_correct_bias.npy",
+    "bias_mem": "bias/op007_tiny_zone_cnn_v2_backlight_correction_BiasAdd_tiny_zone_cnn_v2_backlight_correct_bias.mem"
+  }
+}
