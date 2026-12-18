@@ -222,6 +222,7 @@ generate_target all $bd
 - .Xil
 - 專案名稱.cache
 - 專案名稱.gen
+- 專案名稱.runs
 - 專案名稱.ip_user_files
 
 接著再重新開啟 Vivado 專案。
