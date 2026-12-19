@@ -2,7 +2,11 @@
 
 ## 介紹
 
-Transformer 用注意力讓輸入序列的位置交換資訊。以文字為例，一個 token 可以依目前語境，給句子中相關的 token 較大的注意力權重。影像模型也能把圖切成小區塊並轉成 token 序列，以相近的方法整合不同區域的資訊。 [Transformer 原始論文](https://arxiv.org/abs/1706.03762) · [Vision Transformer 原始論文](https://arxiv.org/abs/2010.11929)
+讀到「小王把玻璃杯放到桌上，它剛洗過」時，理解「它」通常要回頭找前面的詞。**Transformer** 用注意力機制讓模型在處理某個位置時，對可參考的其他位置分配不同權重。模型藉由訓練學出哪些詞對理解當前位置更重要。
+
+先把文字切成 token，轉成數值向量並附上位置資訊。注意力會為每個位置建立 Query、Key 與 Value。可以把 Query 理解成「目前需要什麼資訊」，Key 用來比對是否相關，Value 則是最後拿來加權的內容。每個 Query 與可參考的 Key 比分數，再依這些分數加權合併各個 Value。多頭注意力把這個過程分成多組投影，讓模型可以在同一層表達不同的關係。
+
+注意力能看哪些位置，由任務和**遮罩**決定。讀整段文章做分類時，可以參考目標字詞的前後文。逐詞生成時，遮罩會限制模型只使用已知的前文和當前位置。下方的熱圖把各列的權重攤開來看，可以逐列對照哪些位置被參考。 [Transformer 原始論文](https://arxiv.org/abs/1706.03762)
 
 ## 架構
 
@@ -49,4 +53,75 @@ $$
 
 ## 應用實例與用法
 
-要將維修文字分成硬體、通訊與軟體問題，可以用 tokenizer 建立 token 序列，並將補齊位置對應的遮罩傳給 Encoder。以整段文字的表示接上三類分類層，再用標註資料微調並檢查每類召回率。若要改成面板影像分類，可把影像分成固定大小的區塊，保留各區塊的位置，再由分類頭輸出類別。部署時應以實際序列長度或影像區塊數量測完整推論所需的延遲與記憶體。
+### BERT 從一段文章找出答案位置
+
+Devlin 等人的 BERT 研究使用雙向 Transformer Encoder，並在 SQuAD 上做抽取式問答。模型同時讀問題與文章，例如「展覽何時開始？」和一段活動說明。模型為文章中的 token 估計答案起點與終點，將選出的範圍轉回可讀的答案。 [BERT 論文與 SQuAD 實驗](https://aclanthology.org/N19-1423/)
+
+1. 用同一個 tokenizer 將問題與段落編碼，將資料提供的答案起訖位置對應到 token。模型的輸出層分別預測起點與終點。
+2. 在保留問題上，用 Exact Match 檢查完整答案是否吻合，並用詞元的 F1 了解部分重疊的情況。
+3. 遇到長段落時可觀察截斷的位置，確認答案仍在模型能看到的範圍。若篇章中有相近的多個日期或名稱，可以專門檢查模型是否選到和提問相符的那一處。
+
+## 可直接執行的 Python 範例
+
+先安裝 `python -m pip install torch`，即可在 CPU 執行。使用注意力圖中的五個詞建立序列，再排列它們的位置。分類規則是「下降」出現在「異常」之前時輸出 1，反之輸出 0。圖中序列另外留作推論，圖中手填的注意力權重可作為讀圖參照。程式訓練的是序列分類器。[PyTorch TransformerEncoderLayer 文件](https://docs.pytorch.org/docs/2.16/generated/torch.nn.TransformerEncoderLayer.html)
+
+```python
+from itertools import permutations
+
+import torch
+from torch import nn
+
+torch.manual_seed(42)
+torch.set_num_threads(1)
+words = ["量測", "電流", "下降", "判為", "異常"]
+chart_sequence = tuple(range(len(words)))
+sequences = [order for order in permutations(chart_sequence) if order != chart_sequence]
+features = torch.tensor(sequences, dtype=torch.long)
+labels = torch.tensor([int(order.index(2) < order.index(4)) for order in sequences])
+order = torch.randperm(len(features), generator=torch.Generator().manual_seed(11))
+train_rows, test_rows = order[:90], order[90:]
+x_train, y_train = features[train_rows], labels[train_rows]
+x_test, y_test = features[test_rows], labels[test_rows]
+
+
+class SequenceClassifier(nn.Module):
+    def __init__(self, vocab_size, sequence_length, width=16, heads=2):
+        super().__init__()
+        self.token_embedding = nn.Embedding(vocab_size, width)
+        self.position_embedding = nn.Embedding(sequence_length, width)
+        self.encoder = nn.TransformerEncoderLayer(
+            d_model=width, nhead=heads, dim_feedforward=32, dropout=0.0, batch_first=True
+        )
+        self.classifier = nn.Linear(width, 2)
+
+    def forward(self, token_ids):
+        positions = torch.arange(token_ids.size(1), device=token_ids.device)
+        hidden = self.token_embedding(token_ids) + self.position_embedding(positions)
+        encoded = self.encoder(hidden)
+        return self.classifier(encoded.mean(dim=1))
+
+
+model = SequenceClassifier(vocab_size=len(words), sequence_length=len(words))
+optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
+loss_fn = nn.CrossEntropyLoss()
+model.train()
+for _ in range(200):
+    optimizer.zero_grad()
+    loss = loss_fn(model(x_train), y_train)
+    loss.backward()
+    optimizer.step()
+
+model.eval()
+with torch.inference_mode():
+    predictions = model(x_test).argmax(dim=1)
+    accuracy = (predictions == y_test).float().mean().item()
+    chart_probabilities = model(torch.tensor([chart_sequence])).softmax(dim=1)[0]
+    print(f"保留序列的測試準確率 {accuracy:.3f}")
+    print("圖中序列", " ".join(words[index] for index in chart_sequence))
+    print(f"圖中序列的預測類別 {chart_probabilities.argmax().item()}")
+    print(f"類別 1 機率 {chart_probabilities[1].item():.3f}")
+```
+
+- `width` 是嵌入與編碼表示的維度，須可被 `heads` 整除。可固定 `width=16`、比較 `heads=1、2、4`。
+- `dim_feedforward` 是編碼器內前饋網路的中間寬度。可先比較 `16、32、64`，同時記錄模型大小和驗證表現。
+- 這個任務的標籤由位置決定。可比較有無位置向量時的驗證準確率。若換成不同序列長度，記得一起調整位置嵌入容量。實際文字若有填充位置，還需把遮罩傳給編碼器。

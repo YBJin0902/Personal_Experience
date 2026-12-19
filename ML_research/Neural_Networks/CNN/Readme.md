@@ -2,7 +2,11 @@
 
 ## 介紹
 
-CNN 用卷積核擷取局部特徵。同一組權重在輸入各位置重複使用，所以同一個特徵偵測器能處理不同位置的亮斑、邊緣或紋理。多層卷積可以把前一層的局部變化組合成範圍較大的特徵。
+看一張影像時，邊緣、亮斑和紋理可以出現在不同角落。**卷積神經網路**（CNN）用一小塊權重當作偵測器，讓它在整張影像滑過去。每停在一個位置，就將權重和該位置的局部資料相乘加總，記下一個反應值。把所有位置的反應排回去，就得到一張**特徵圖**。
+
+滑動的這塊權重稱為卷積核。同一個卷積核在所有位置用同一組值，因此可以在不同位置回應相同的局部變化。若同一層有多個卷積核，就會得到多張特徵圖。下一層可以將前一層的反應組合在一起，逐步看見範圍較大的形狀、紋理或時間模式。
+
+影像的局部關係沿高度與寬度分布，可以用 2D CNN。振動與語音波形通常沿時間排列，可用 1D CNN 找短時間變化。下方的綠框例子把一格輸出對回輸入的 `3 × 3` 視窗，可以直接看到反應是怎麼加總的。 [Keras Conv2D 說明](https://keras.io/api/layers/convolution_layers/convolution2d/)
 
 ## 架構
 
@@ -42,6 +46,74 @@ flowchart LR
 
 ## 應用實例與用法
 
-面板瑕疵分類可先收集已標示正常、亮斑、條紋等類別的影像，並依面板或拍攝批次切分。以 `Conv2D`、池化、分類層搭出初版模型。裁切與縮放時要檢查小瑕疵是否還看得見。若任務也要輸出瑕疵位置，可把 CNN 的特徵圖接到定位或分割輸出。
+### 從聲譜圖辨識環境聲音
 
-用在振動資料時，可切出固定長度的時間窗並採 `Conv1D`，將時間步當成卷積方向。切分訓練集與測試集時，以連續時間區段或機台為單位，避免從同一段訊號切出的重疊視窗分到兩邊。 [Keras Conv1D 層](https://keras.io/api/layers/convolution_layers/convolution1d/)
+Piczak 的研究將短音訊轉成對數 mel 聲譜圖，把時間與頻率當成平面上的兩個座標，讓 2D CNN 在這個平面上學習聲音的局部型態。論文也把聲譜隨時間的變化作為第二個輸入通道。短暫的聲響與持續的背景聲會在聲譜上留下不同的形狀。 [Piczak 的環境聲音 CNN 論文](https://www.karolpiczak.com/papers/Piczak2015-ESC-ConvNet.pdf)
+
+1. 將錄音切段，轉成固定的取樣率與聲譜尺寸。將波形的聲音類別對應到聲譜圖，讓分類頭輸出各音類分數。
+2. 採原始錄音或資料集提供的分組做驗證。同一段錄音切出的相鄰片段應留在同一個切分。
+3. 看混淆矩陣找出常被混淆的聲音，再檢查裁切、頻率解析度和卷積視窗是否保留了可辨識的聲紋。
+
+## 可直接執行的 Python 範例
+
+先安裝 `python -m pip install torch`，即可在 CPU 執行。綠框圖的 6 × 6 影像當成待判樣本。訓練資料沿用「左暗右亮」的垂直邊緣，另外用「上暗下亮」生成水平類別，再改變邊緣位置、亮度與雜訊。[PyTorch 安裝文件](https://docs.pytorch.org/get-started/locally/)
+
+```python
+import torch
+from torch import nn
+
+torch.manual_seed(42)
+torch.set_num_threads(1)
+
+
+def make_images(count, seed):
+    generator = torch.Generator().manual_seed(seed)
+    labels = torch.arange(count) % 2  # 0 垂直，1 水平
+    images = torch.zeros(count, 1, 6, 6)
+    for row, label in enumerate(labels):
+        edge = int(torch.randint(2, 5, (), generator=generator))
+        intensity = 0.6 + 0.4 * torch.rand((), generator=generator)
+        if label.item() == 0:
+            images[row, 0, :, edge:] = intensity
+        else:
+            images[row, 0, edge:, :] = intensity
+
+    noise = 0.09 * torch.randn(images.shape, generator=generator)
+    return (images + noise).clamp(0, 1), labels
+
+
+x_train, y_train = make_images(96, seed=11)
+x_test, y_test = make_images(48, seed=12)
+channels = 6
+model = nn.Sequential(
+    nn.Conv2d(1, channels, kernel_size=3),
+    nn.ReLU(),
+    nn.AdaptiveAvgPool2d((2, 2)),
+    nn.Flatten(),
+    nn.Linear(channels * 4, 2),
+)
+loss_fn = nn.CrossEntropyLoss()
+optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
+
+model.train()
+for _ in range(100):
+    optimizer.zero_grad()
+    loss = loss_fn(model(x_train), y_train)
+    loss.backward()
+    optimizer.step()
+
+query = torch.zeros(1, 1, 6, 6)
+query[:, :, :, 3:] = 1
+model.eval()
+with torch.inference_mode():
+    predictions = model(x_test).argmax(dim=1)
+    accuracy = (predictions == y_test).float().mean().item()
+    orientation = ["垂直", "水平"][model(query).argmax(dim=1).item()]
+    print(f"獨立測試準確率 {accuracy:.3f}")
+    print("圖中影像的分類", orientation)
+    print("卷積輸出形狀", tuple(model[0](query).shape))
+```
+
+- `kernel_size=3` 對應圖上的 3 × 3 視窗，`stride` 預設為 1，`padding` 預設為 0。圖中輸入產生 4 × 4 特徵圖。改卷積核時，先確認輸出仍有足夠空間讓池化保留位置資訊。
+- `channels` 決定同一層能學習多少種特徵。可比較 `3、6、12`，程式會讓分類層跟著使用相容的輸入維度。
+- `lr` 與迭代次數可在驗證資料上一起比較。此例的測試資料重新抽取位置與雜訊，評估重點是同類邊緣在新影像中的判斷能力。

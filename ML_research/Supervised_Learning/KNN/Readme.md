@@ -2,7 +2,11 @@
 
 ## 介紹
 
-KNN 用鄰近的已知樣本預測新資料。分類時可以讓最近的 `k` 個鄰居投票。迴歸時，可以對鄰居的目標值取平均或依距離加權。模型擬合時會保存可供查詢的訓練資料，預測時才對新樣本做鄰居搜尋。
+第一次到一棟大樓，不知道手上的 Wi-Fi 訊號讀值對應哪個房間。假如先前已在幾個已知位置做過量測，可以從資料庫找出訊號最相近的幾筆，再參考它們所在的位置。**K 最近鄰**（KNN）就是把這個做法變成模型。
+
+KNN 的兩個主要決定是「怎麼算接近」和「看幾個鄰居」。每筆資料是一個特徵空間中的點。使用歐氏距離時，會綜合每個座標的差距找到最近的 `k` 筆。要預測類別，可以讓鄰居投票。要預測座標或其他數值，可以把鄰居的目標值平均。擬合時主要保存樣本與標籤，找鄰居的工作在推論時進行。
+
+例如最接近的三筆是 A、A、B，等權投票會得到 A。將 `k` 增加後，原本距離較遠的 B 類也可能加入、改變多數。若不同特徵的數值範圍差很多，例如一欄以毫伏計、另一欄落在 0 到 1，應先決定是否縮放，讓距離反映想比較的相似性。 [scikit-learn 最近鄰方法](https://scikit-learn.org/stable/modules/neighbors.html)
 
 ## 架構
 
@@ -48,4 +52,43 @@ $$
 
 ## 應用實例與用法
 
-以面板色彩辨識為例，可用同一組特徵表達每筆 CA310 量測。用已知輸出顏色的量測資料訓練 `KNeighborsClassifier`，將 `StandardScaler` 和分類器放進同一個 `Pipeline`，再用驗證資料選擇 `n_neighbors` 和是否使用距離加權。若打算部署到板端，應在實際資料量下測量搜尋時間和保存樣本所需的記憶體。
+### RADAR 的室內無線訊號定位
+
+Bahl 與 Padmanabhan 的 RADAR 研究先在室內已知位置建立訊號資料庫。定位時，系統用新一筆訊號強度向量搜尋訊號空間內的近鄰。論文也比較使用一個近鄰與平均數個近鄰位置的做法。這裡的「鄰近」是在訊號向量之間算出來的，最後的估計才回到實際平面座標。 [Microsoft Research 的 RADAR 論文](https://www.microsoft.com/en-us/research/publication/radar-an-in-building-rf-based-user-location-and-tracking-system/) · [論文全文](https://www.csd.uwo.ca/~hlutfiyy/Perv/Papers/Bahl2000_RADAR.pdf)
+
+1. 在走廊或房間的參考點採集訊號，每筆記下各接收點的強度與實際位置。
+2. 用保留的訊號量測搜尋 `k` 個近鄰，平均它們的 $(x,y)$ 作為定位結果。若只需要房間名稱，也可以對近鄰的房間標籤投票。
+3. 用實際和估計位置之間的公尺誤差評估。可以按參考點、時間或量測輪次切分資料，觀察重複量測以外的定位情況。
+
+## 可直接執行的 Python 範例
+
+先安裝 `python -m pip install numpy scikit-learn`。十個樣本和待判點就是圖上的座標。先用留一交叉驗證練習評估，再用全部十筆擬合，重現圖中兩種 `k` 對同一點的投票。
+
+```python
+import numpy as np
+from sklearn.metrics import accuracy_score
+from sklearn.model_selection import LeaveOneOut, cross_val_predict
+from sklearn.neighbors import KNeighborsClassifier
+
+features = np.array([
+    [1.00, 1.00], [1.00, 2.20], [2.05, 2.50], [2.25, 2.10], [1.80, 3.10],
+    [2.60, 2.60], [3.10, 2.30], [3.05, 3.35], [3.60, 2.80], [3.60, 3.70],
+])
+labels = np.repeat(["A", "B"], 5)
+query = np.array([[2.35, 2.42]])
+
+for k in (3, 7):
+    model = KNeighborsClassifier(n_neighbors=k, weights="uniform")
+    validation_predictions = cross_val_predict(model, features, labels, cv=LeaveOneOut())
+    accuracy = accuracy_score(labels, validation_predictions)
+
+    model.fit(features, labels)
+    distances, indices = model.kneighbors(query)
+    print(f"k={k}，留一準確率 {accuracy:.2f}，待判樣本分類 {model.predict(query)[0]}")
+    for label, distance in zip(labels[indices[0]], distances[0]):
+        print(f"  類別 {label}，距離 {distance:.3f}")
+```
+
+- `n_neighbors` 要小於或等於評估時每折的訓練筆數。較小的 `k` 反應局部樣本分布，較大的 `k` 會納入更遠的點。
+- `weights="distance"` 會提高近鄰的影響，可先對照程式的距離列表，預判哪些票的權重會改變。
+- 此圖兩軸使用同一示意尺度。真實特徵若量綱差異大，可組合 `StandardScaler` 與 KNN 成一條 `Pipeline`，在每個驗證切分內決定縮放，再比較距離及準確率。

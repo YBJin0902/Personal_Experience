@@ -2,7 +2,11 @@
 
 ## 介紹
 
-隨機森林將多棵決策樹組成一個集成模型。各棵樹在訓練資料與候選特徵上帶有隨機差異。預測時彙整整片森林的輸出，因此單一棵樹改變判斷時，對最後結果的影響通常較小。
+一棵決策樹能列出清楚的判斷規則，但一小部分訓練資料改變，有些節點選出的門檻就可能不同。**隨機森林**讓多棵決策樹各自從稍有差異的資料與特徵學習，再把這些樹的意見合在一起。
+
+可以把訓練想成兩層抽樣。首先，每棵樹可以從訓練資料有放回抽取一份樣本。有些樣本會出現多次，有些只會被其他樹看到。其次，樹的每個節點只抽取部分欄位參加切割比較。因為看見的資料與候選特徵不同，各棵樹有機會學到不同的規則。
+
+推論時，同一筆輸入會走遍各棵樹。分類可將各樹的類別機率取平均，選平均最高的類別。迴歸則取數值預測的平均。例如三棵樹給某類 0.9、0.6 與 0.3，合起來就是 0.6。增加樹數可能讓結果較穩定，也會增加儲存和推論成本，因此看預測表現時可以一起檢查模型大小。 [scikit-learn 隨機森林說明](https://scikit-learn.org/stable/modules/ensemble.html#random-forests-and-other-randomized-tree-ensembles)
 
 ## 架構
 
@@ -48,4 +52,44 @@ flowchart TD
 
 ## 應用實例與用法
 
-以面板製程檢測為例，把設備、光學與電氣量測整理成數值特徵，將檢查結果作為正常或瑕疵標籤。用 `RandomForestClassifier` 訓練並比較 `n_estimators`、`max_depth` 與 `max_features`。採用有放回抽樣時，可用每棵樹沒抽中的資料形成袋外估計（OOB），並在獨立批次上做最終評估。部署前以實際樹數與深度量測每筆資料的推論延遲和模型大小。
+### 用衛星光譜辨識土地覆蓋種類
+
+M. Pal 的遙測研究用 Landsat-7 ETM+ 資料做土地覆蓋分類，並比較隨機森林與其他分類方法。對模型而言，一筆資料可以是一個標註像元及其光譜波段值。模型要從同一地點的多波段反射特性，判斷它屬於哪種地表覆蓋。 [Pal 的遙測隨機森林論文](https://doi.org/10.1080/01431160412331269698)
+
+1. 用已標註的地表區域取得像元特徵，將不同波段對齊到一致座標，再準備固定的類別定義。
+2. 用 `RandomForestClassifier` 擬合。可以比較樹數以及每次切割抽多少個候選波段，觀察不同地類的驗證召回率。
+3. 若目標是分類新區域，可按地理區塊安排訓練與測試。鄰近像元容易帶有相似訊息，用整個保留區塊評估，較能看出模型換到其他位置的表現。
+
+## 可直接執行的 Python 範例
+
+先安裝 `python -m pip install numpy scikit-learn`。用圖中的曲線和亂數種子產生兩類樣本，保留同樣的六筆翻轉標籤。訓練後比較第一棵樹和整座森林的機率，也在同一批保留資料上比較兩者。
+
+```python
+import numpy as np
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import balanced_accuracy_score
+from sklearn.model_selection import train_test_split
+
+rng = np.random.default_rng(21)
+features = rng.uniform(-2.4, 2.4, size=(101, 2))
+labels = (features[:, 1] > 0.45 * features[:, 0] ** 2 - 0.95).astype(int)
+labels[[0, 8, 21, 44, 65, 87]] ^= 1
+x_train, x_test, y_train, y_test = train_test_split(
+    features, labels, test_size=0.25, stratify=labels, random_state=42
+)
+
+forest = RandomForestClassifier(
+    n_estimators=60, max_depth=5, min_samples_leaf=3, random_state=42
+).fit(x_train, y_train)
+query = [[0.8, -0.50]]
+for name, model in (("第一棵樹", forest.estimators_[0]), ("整座森林", forest)):
+    predictions = model.predict(x_test)
+    probability = model.predict_proba(query)[0, 1]
+    score = balanced_accuracy_score(y_test, predictions)
+    print(f"{name}，待判點 B 類機率 {probability:.3f}，測試平衡準確率 {score:.3f}")
+```
+
+- `n_estimators` 可試 `20、60、150`，用相同驗證切分觀察分數是否趨於穩定。樹越多也越需要儲存與推論資源。
+- `max_depth` 和 `min_samples_leaf` 控制個別樹切割得多細。類別邊界附近有錯標時，較淺的樹或較大的葉節點可能降低局部波動。
+- `max_features` 決定每次切割要抽取多少候選特徵。這個例子只有兩欄，可比較 `"sqrt"` 與 `None`，於驗證集觀察差異。
+- 平衡準確率是各類召回率的平均。這個指標可以一起檢查兩類，避免樣本較多的一類主導分數。

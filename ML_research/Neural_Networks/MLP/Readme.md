@@ -2,7 +2,11 @@
 
 ## 介紹
 
-MLP 由輸入特徵、多個全連接層與輸出層組成。全連接層中的每一個神經元會讀取上一層的所有輸出。加入非線性啟用函數後，數個層可以組合成較複雜的分類邊界。這種結構可直接接收一筆固定長度的量測向量。
+假設想從一天中的時間、昨天這時的用電量和氣溫，估計接下來的用電量。氣溫從涼爽變溫暖時，負載可能變化不大。天氣炎熱到很多人同時開冷氣時，負載又可能快速上升。**多層感知器**（MLP）可以用多層運算學習這種會隨輸入條件改變的關係。
+
+一個神經元先把所有輸入乘上各自的權重，相加後加偏置，再送進啟用函數。一個**全連接層**可以有許多這樣的神經元，每個神經元都讀取前一層的所有值，但各自學習不同的權重。把幾層接起來，前一層產生的特徵組合就可以成為後一層的線索。
+
+以 ReLU 為例，負分數變為零，正分數會保留下來，讓不同神經元能對不同的輸入區域產生反應。若拿掉所有非線性啟用函數，多個線性層合起來仍可化成一次線性變換。最後一層可輸出一個數值做迴歸，或輸出多個分數供分類。 [scikit-learn 監督式神經網路說明](https://scikit-learn.org/stable/modules/neural_networks_supervised.html)
 
 ## 架構
 
@@ -42,6 +46,47 @@ flowchart TD
 
 ## 應用實例與用法
 
-1. 將 CA310 的每筆量測依 `X、Y、Lv、x、y` 順序整理成向量，以實驗設定的顏色作為標籤。
-2. 用訓練集估計正規化參數，再使用多類別交叉熵訓練。評估時對照混淆矩陣，檢查哪些顏色容易被相互誤判。
-3. 部署時以相同的特徵順序輸入量測值。取得輸出分數後，使用訓練時的類別映射將最大分數的索引還原成顏色名稱。
+### 用歷史負載與氣溫預測短期電力需求
+
+Park 等人的電力負載研究用前饋神經網路，讓模型從氣溫和歷史負載等資訊學習短期的用電變化。這是固定長度向量的例子。可以把不同時間點的訊息放到固定欄位，再由 MLP 輸出一個預測負載。 [Park 等人的電力負載預測論文](https://robertmarks.org/REPRINTS/1991-05_ElectricLoadForecasting.pdf) · [分層感知器的短期負載研究](https://robertmarks.org/REPRINTS/1991_ShortTermElectric.pdf)
+
+1. 每筆輸入可包含前一小時、前一天同時刻的負載，以及預測當下能取得的氣溫資訊。把待預測時刻的實測負載當成標籤。
+2. 用一個線性迴歸或「沿用昨天同時刻」作為比較基準。在同一組較晚的日期測試 MLP，觀察它對尖峰時段的誤差是否改善。
+3. 同時查看平均 MAE 和少數尖峰日的誤差。若模型常把尖峰估得太低，可回查訓練資料有多少相似的天氣與時段。
+
+## 可直接執行的 Python 範例
+
+先安裝 `python -m pip install numpy scikit-learn`。用圖中相同的四個中心、離散程度和亂數種子產生 XOR 樣本，再用同一個訓練／測試切分比較邏輯斯迴歸與 MLP。
+
+```python
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, confusion_matrix
+from sklearn.model_selection import train_test_split
+from sklearn.neural_network import MLPClassifier
+
+rng = np.random.default_rng(31)
+centers = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
+features = np.vstack([rng.normal(center, 0.17, size=(15, 2)) for center in centers])
+labels = np.repeat([0, 1, 1, 0], 15)
+x_train, x_test, y_train, y_test = train_test_split(
+    features, labels, test_size=0.25, stratify=labels, random_state=42
+)
+
+models = [
+    ("邏輯斯迴歸", LogisticRegression()),
+    ("MLP", MLPClassifier(
+        hidden_layer_sizes=(8, 8), solver="lbfgs", max_iter=1200, random_state=29
+    )),
+]
+for name, model in models:
+    model.fit(x_train, y_train)
+    predictions = model.predict(x_test)
+    print(f"{name}，測試準確率 {accuracy_score(y_test, predictions):.3f}")
+    print(confusion_matrix(y_test, predictions, labels=[0, 1]))
+    print("四個中心的預測", model.predict(centers))
+```
+
+- `hidden_layer_sizes=(8, 8)` 指兩層各八個神經元。可以試 `(2,)`、`(8,)`、`(8, 8)`，用驗證資料觀察較小模型能否分開對角線上的群。
+- `activation="relu"` 是這個範例使用的預設啟用方式。可比較 `"tanh"`，並用同一切分與種子來觀察成效。
+- `alpha` 是權重正則化強度，越大越會壓低過大的權重。若模型出現收斂提醒，先看 `solver` 和 `max_iter`。這組小資料使用 `lbfgs`，可以先用相同設定比較架構。

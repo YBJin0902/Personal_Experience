@@ -2,7 +2,11 @@
 
 ## 介紹
 
-決策樹從一連串特徵判斷得到預測。每個內部節點對一個特徵設門檻，每個葉節點給出結果。可以用於分類，也可以用於迴歸。排查某筆資料為何被判成異常時，可以順著這筆資料實際走過的路徑檢查。
+想像你要用花瓣的長度和寬度判斷鳶尾花品種。一個簡單的規則可能先問「花瓣長度是否小於某個門檻？」。回答是，就沿左路走。回答否，就沿右路做下一個判斷。最後在路徑末端，模型會給出預測類別。**決策樹**把這些判斷組成一棵樹。
+
+樹最上面是根節點，每個內部節點檢查一個特徵，末端的**葉節點**給出預測。分類葉節點可以從所含樣本的類別比例決定預測。數值迴歸的葉節點可以輸出其中的目標平均值。訓練時，演算法根據資料比較不同的特徵與門檻，選擇讓分開後的各組盡量一致的切法。
+
+預測時一筆資料只走一條路，所以能將結果還原成一連串條件。樹可以一直往下切，直到產生很小的葉節點。此時門檻可能只反映少數訓練樣本，因此實務上會用驗證資料一起挑樹的深度和葉節點最少樣本數。 [scikit-learn 決策樹說明](https://scikit-learn.org/stable/modules/tree.html)
 
 ## 架構
 
@@ -45,4 +49,42 @@ $$
 
 ## 應用實例與用法
 
-可將設備每次檢查記錄中的振動、溫度與轉速作為特徵，用人工維護結果作為類別。以 `DecisionTreeClassifier` 擬合，再驗證 `max_depth` 與 `min_samples_leaf`。檢查輸出的樹時，同時看葉節點涵蓋多少樣本和實際誤判的資料。若門檻只由少數樣本決定，換一批設備量測後可能出現不同的判斷路徑。
+### 根據花朵量測辨識鳶尾花
+
+scikit-learn 的官方範例用 Iris 資料的萼片、花瓣長度與寬度分類三種鳶尾花。它逐對選取特徵畫出二維分類區域，還畫出使用完整特徵的決策樹。花瓣較短時可能很快就走到一個單純的葉節點。相近的品種則會需要後續特徵與門檻進一步判斷。 [scikit-learn 的 Iris 決策樹範例](https://scikit-learn.org/stable/auto_examples/tree/plot_iris_dtc.html)
+
+1. 先選兩欄特徵擬合淺樹，用二維圖對照每一條門檻線。再加入另外兩項量測，查看樹是否採用新的分割特徵。
+2. 用保留資料比較不同深度的混淆矩陣。拿一筆量測逐節代入，確認每一個是否通過門檻的分支。
+3. 檢查容易混淆的兩個品種。若只把二維圖中的兩欄交給模型，評估結果對應這兩欄的決策規則。
+
+## 可直接執行的 Python 範例
+
+先安裝 `python -m pip install numpy scikit-learn`。用圖中的 10 × 10 座標生成振動與溫度樣本，並依圖示工況產生標籤。列出學到的規則後，可以把新量測代入，對照它走過的分支。
+
+```python
+import numpy as np
+from sklearn.metrics import accuracy_score, confusion_matrix
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier, export_text
+
+levels = np.linspace(0.05, 0.95, 10)
+vibration, temperature = np.meshgrid(levels, levels)
+features = np.column_stack((vibration.ravel(), temperature.ravel()))
+labels = ((features[:, 0] > 0.50) & (features[:, 1] > 0.60)).astype(int)
+x_train, x_test, y_train, y_test = train_test_split(
+    features, labels, test_size=0.25, stratify=labels, random_state=42
+)
+
+model = DecisionTreeClassifier(max_depth=2, min_samples_leaf=3, random_state=42)
+model.fit(x_train, y_train)
+print(export_text(model, feature_names=["振動", "溫度"]))
+queries = [[0.80, 0.55], [0.32, 0.83], [0.78, 0.83]]
+print("三筆新量測的預測", model.predict(queries))
+predictions = model.predict(x_test)
+print(f"測試準確率 {accuracy_score(y_test, predictions):.3f}")
+print(confusion_matrix(y_test, predictions, labels=[0, 1]))
+```
+
+- `max_depth` 限制一條路徑能走多少個切割節點。試 `1、2、3`，用 `export_text` 核對新增的條件是否有意義。
+- `min_samples_leaf` 避免切出樣本太少的葉節點。可試 `1、3、8`，看深度相同時是否仍會走到同一個瑕疵區。
+- 標籤由座標門檻直接生成，測試結果反映模型是否學回這個規則。真實資料若有量測雜訊，可額外觀察門檻附近的誤判。

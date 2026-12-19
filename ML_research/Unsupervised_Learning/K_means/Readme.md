@@ -2,7 +2,11 @@
 
 ## 介紹
 
-K-means 把沒有標籤的資料分成事先指定的 `k` 群，每群用一個中心代表。中心會隨分群結果更新。若量測資料中的運轉模式以距離區分得開，就可以用群中心來摘要各種模式的典型量測值。
+假設你想把一張有上萬種顏色的照片簡化成 64 色。可以讓相近的顏色共用一個代表色。把每個像素看成 RGB 空間中的一個點，代表色就像一群像素的中心。**K-means**可以從資料中找出指定數量的這種中心。
+
+開始時選定 `k` 個中心，把每筆樣本分到距它最近的一個中心。接著對每一群重算平均，把中心搬到新平均的位置。移動之後，一些樣本可能更接近別的中心，因此重複「分配」和「更新」，直到中心移動很小或達到迭代上限。群中心和群編號就是這次分群產物。因為沒有預先提供標籤，群的意思需要回到資料內容解讀。
+
+這種方法用距離區分群。若換了量測單位，距離可能也會改變。各群呈現緊密且大小相近的點團時，通常比較容易從中心和距離解釋結果。資料若像兩個套在一起的月牙，最近中心的分割可能切開原本連在一起的樣本。 [scikit-learn K-means 說明](https://scikit-learn.org/stable/modules/clustering.html#k-means)
 
 ## 架構
 
@@ -42,4 +46,41 @@ $$
 
 ## 應用實例與用法
 
-收集機台溫度、振動 RMS 與功率的時間窗摘要。先根據特徵尺度決定是否標準化，再試不同的 `KMeans(n_clusters=k)`。從群中心看各群的典型條件，回查原始時間段以確認是否對應啟動、空載或高負載。可用輪廓係數輔助比較不同 `k`，並一起觀察群中心的可解釋性。新資料也可透過 `predict` 指派到最近的既有群中心。
+### 讓照片使用較少的代表色
+
+scikit-learn 的官方範例以照片做色彩量化。它用 K-means 從像素的三個 RGB 通道學出 64 個代表色，再讓每個像素改用最近的代表色。像海面或陰影內原本有許多細微變化，壓成有限色盤後會共用較少的色值。 [scikit-learn 的 K-means 色彩量化範例](https://scikit-learn.org/1.0/auto_examples/cluster/plot_color_quantization.html)
+
+1. 將 `高 × 寬 × 3` 的影像攤成 `像素數 × 3` 的資料表。可以抽取部分像素估計群中心，再對整張圖的像素決定最近中心。
+2. 用各群中心的 RGB 值重建影像，分別試 16、32、64 色。將原圖和重建圖放在一起，看漸層、陰影或少見顏色是否仍清楚。
+3. 可以一起記錄平均像素重建誤差與實際儲存格式的檔案大小。若想節省空間，需用能直接存代表色和索引的格式來量測效果。
+
+## 可直接執行的 Python 範例
+
+先安裝 `python -m pip install numpy scikit-learn`。程式使用圖上的 12 個點和三個初始中心。擬合後用 `predict` 把新點指派到最近的群中心，再看群內平方距離和輪廓係數。
+
+```python
+import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+
+features = np.array([
+    [0.60, 0.50], [0.70, 1.10], [1.20, 0.65], [1.40, 1.20],
+    [2.85, 0.70], [3.30, 0.65], [3.65, 1.10], [3.25, 1.50],
+    [2.05, 2.90], [2.30, 3.40], [2.65, 3.10], [2.75, 3.65],
+])
+initial_centers = np.array([[0.35, 0.55], [2.60, 0.50], [2.00, 1.85]])
+model = KMeans(n_clusters=3, init=initial_centers, n_init=1, random_state=42)
+labels = model.fit_predict(features)
+
+query = [[3.2, 1.0]]
+query_group = model.predict(query)[0]
+print("更新後的群中心", model.cluster_centers_.round(3))
+print("每個樣本的群編號", labels)
+print("待判樣本的群與中心", query_group, model.cluster_centers_[query_group].round(3))
+print(f"群內距離平方和 {model.inertia_:.3f}")
+print(f"輪廓係數 {silhouette_score(features, labels):.3f}")
+```
+
+- `n_clusters` 是指定群數。若要比較 `k=2、3、4`，可把 `init` 改為 `"k-means++"` 並用 `n_init=10`，再比較中心與輪廓係數。
+- `n_init=1` 配合手動指定的初始中心，可對回圖中的中心更新。真實資料若對初始點敏感，可提高初始化次數。
+- 群編號只是索引。輪廓係數反映這批點的群內緊密與群間分隔情形，之後仍要把群中心對回原始工況來解讀。

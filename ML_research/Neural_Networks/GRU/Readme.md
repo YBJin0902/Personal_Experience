@@ -2,7 +2,11 @@
 
 ## 介紹
 
-GRU 用更新閘門和重置閘門控制時間資訊。它以隱藏狀態承載時間資訊，常見用法包括短時間的設備狀態辨識，以及根據量測序列預測接下來的讀值。GRU 的閘門數與參數量取決於單元結構、輸入維度和隱藏維度。
+有些序列資訊需要在背景穩定時保留，一旦出現新的變化，又需要讓模型跟得上。例如一句話讀到新詞時，模型要決定前面已記住的語境仍有多少需要保留。**閘控循環單元**（GRU）用重置和更新兩道閘門，控制這種新舊資訊的交替。
+
+GRU 每一步會讀目前的輸入與上一個隱藏狀態。**重置閘門**先決定在算候選狀態時，舊狀態要參與多少。候選狀態可以理解成這一步想提出的新內容。接著**更新閘門**將原本狀態和候選狀態混合，產生傳到下一個時間步的結果。
+
+以本頁公式的記法，更新閘門接近 1 時，會保留較多原本狀態，曲線跟隨新輸入的速度較慢。更新閘門接近 0 時，候選狀態所占的比例較大，就能較快追上變化。因此同樣的輸入跳動，會因為閘門值不同而得到不同的狀態曲線。 [PyTorch GRU 公式與說明](https://docs.pytorch.org/docs/2.16/generated/torch.nn.GRU.html)
 
 ## 架構
 
@@ -47,4 +51,82 @@ $$
 
 ## 應用實例與用法
 
-用前 30 秒的振動 RMS 與溫度預測下一秒的振動值。用 `GRU(32)` 讀取 `30 × 2` 的輸入，再接一個輸出單值的 Dense。建立測試集時以時間順序切分，可用 MAE 並與「沿用當前振動值」的基準做比較。如果要在板端使用，另外量測實際視窗長度下的推論延遲與記憶體用量。
+### 為機器翻譯的候選片語打分
+
+Cho 等人在統計機器翻譯的研究中，以帶閘門的 RNN Encoder–Decoder 將來源片語編碼，再逐詞解碼成目標語言的片語。模型可以給已有候選片語一個條件機率，作為翻譯系統的一項額外分數。論文中的重置與更新閘門，就是理解 GRU 如何保留片語語境的好例子。 [Cho 等人的片語翻譯論文](https://aclanthology.org/D14-1179/)
+
+1. 先把對齊的雙語片語轉成詞彙 ID。編碼器讀完整個來源片語，解碼器依編碼結果和先前的目標詞，預測下一個目標詞。
+2. 比較同個來源片語的多個譯法時，可觀察模型如何累積各目標詞的機率。長度不同的候選還需注意分數是否要作長度調整。
+3. 以留出的片語對比較模型分數，或在完整翻譯流程對照加入片語分數前後的翻譯評估。這個案例的 GRU 處理的是詞的順序，下方的可執行範例則用數值曲線讀出同樣的狀態更新效果。
+
+## 可直接執行的 Python 範例
+
+先安裝 `python -m pip install torch`，即可在 CPU 執行。用圖上的候選值階躍和狀態更新式生成訓練曲線。輸入每步的候選值與用來生成資料的保留比例，請模型預測接下來整段狀態數值。輸入的保留比例用來描述教學條件，GRU 內部的實際更新閘門由模型學習。
+
+```python
+import torch
+from torch import nn
+
+torch.manual_seed(42)
+torch.set_num_threads(1)
+steps = torch.arange(10)
+
+
+def response_curves(retention, level, jump_step):
+    candidate = torch.where(steps[None, :] >= jump_step[:, None], level[:, None], 0.2)
+    previous_state = torch.full_like(retention, 0.2)
+    states = []
+    for current_candidate in candidate.unbind(dim=1):
+        previous_state = retention * previous_state + (1 - retention) * current_candidate
+        states.append(previous_state)
+
+    features = torch.stack((candidate, retention[:, None].expand_as(candidate)), dim=-1)
+    targets = torch.stack(states, dim=1).unsqueeze(-1)
+    return features, targets
+
+
+def make_examples(count, seed):
+    generator = torch.Generator().manual_seed(seed)
+    retention = 0.15 + 0.75 * torch.rand(count, generator=generator)
+    level = 0.65 + 0.30 * torch.rand(count, generator=generator)
+    jump_step = torch.randint(3, 7, (count,), generator=generator)
+    return response_curves(retention, level, jump_step)
+
+
+x_train, y_train = make_examples(192, seed=11)
+x_test, y_test = make_examples(64, seed=12)
+hidden_size = 16
+gru = nn.GRU(input_size=2, hidden_size=hidden_size, batch_first=True)
+regressor = nn.Linear(hidden_size, 1)
+optimizer = torch.optim.Adam([*gru.parameters(), *regressor.parameters()], lr=0.02)
+loss_fn = nn.MSELoss()
+
+
+def predict_curve(sequences):
+    states, _ = gru(sequences)
+    return regressor(states)
+
+
+gru.train()
+regressor.train()
+for _ in range(240):
+    optimizer.zero_grad()
+    loss = loss_fn(predict_curve(x_train), y_train)
+    loss.backward()
+    optimizer.step()
+
+retention = torch.tensor([0.2, 0.8])
+chart_x, chart_y = response_curves(retention, torch.tensor([0.8, 0.8]), torch.tensor([4, 4]))
+gru.eval()
+regressor.eval()
+with torch.inference_mode():
+    mae = (predict_curve(x_test) - y_test).abs().mean().item()
+    print(f"整段狀態的測試 MAE {mae:.4f}")
+    chart_predictions = predict_curve(chart_x)
+    for row, value in enumerate(retention):
+        print(f"保留比例 {value:.1f}，第 4 步實際 {chart_y[row, 4, 0]:.3f}，預測 {chart_predictions[row, 4, 0]:.3f}")
+```
+
+- `hidden_size` 可試 `8、16、32`。用整段 MAE 看總體誤差，再看跳變第一步，避免平穩的步數太多而蓋過轉折誤差。
+- `lr` 太大時，曲線擬合可能在兩個解附近波動。可以將 `0.02` 與 `0.01` 放在相同驗證資料上比較，並確認訓練次數足夠。
+- 要調整視窗長度時，修改 `steps` 的長度，同時檢查 `jump_step` 的上下界是否仍落在視窗內。此範例保留每一個時間步的輸出，而後續若只需要最後狀態，可改接最後一個時間步。

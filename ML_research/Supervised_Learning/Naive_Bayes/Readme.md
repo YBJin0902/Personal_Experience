@@ -2,7 +2,11 @@
 
 ## 介紹
 
-樸素貝氏根據類別原本出現的機率，以及各特徵在類別中的分布，估計一筆新資料屬於各類別的相對可能性。它假設在類別已知的條件下，各特徵彼此獨立。這個假設讓模型能分開估計每項特徵的貢獻。
+手上有一封待分類的新聞。若「股價」一詞常出現在財經新聞裡，「球隊」則常出現在體育新聞裡，就能利用這些詞給不同類別加分。**樸素貝氏**從已標註資料估計這些線索的分布，並比較哪個類別最能解釋新輸入。
+
+模型先估計各類原本出現的機會，稱為**先驗**。然後對每個可能類別，查看目前出現的各項特徵在該類有多常見，將先驗與這些線索的條件機率合併。若某類新聞本來很常見，模型起始時就會給它較高的先驗。若輸入帶有另一類很具代表性的字詞，那些字詞可以讓後者獲得更高分數。
+
+「樸素」指的是模型在類別已知後，會將各特徵視為彼此獨立。這讓我們能分開估計每個詞的貢獻，也能用較少的統計量完成分類。若兩個詞經常成對出現，模型可能將相近的證據計入兩次。文字詞頻常用多項式變體，連續量測則可以用高斯變體來估計每類的特徵分布。 [scikit-learn 樸素貝氏說明](https://scikit-learn.org/stable/modules/naive_bayes.html)
 
 ## 架構
 
@@ -51,4 +55,44 @@ Multinomial 模型會按詞的出現次數累加對數機率。若「促銷」�
 
 ## 應用實例與用法
 
-以垃圾郵件分類為例，先將已標註郵件轉成詞頻向量。用 `CountVectorizer` 建立詞彙表，再將向量交給 `MultinomialNB`。可用 `Pipeline` 讓詞彙表和分類器一併由訓練資料擬合。評估時查看一般郵件被誤擋的比例，也可逐筆檢查誤判文字。常一起出現的詞會分別計分，這可能讓模型的機率估計過於集中。
+### 用詞頻分類新聞主題
+
+McCallum 與 Nigam 在文字分類研究中比較了兩種表示。一種記錄每個詞有沒有出現，另一種依詞的出現次數建立模型。他們在多個文字集合評估這兩種樸素貝氏方法，其中包括 Reuters 新聞的主題分類。這讓同一篇含有多個財經關鍵字的文章，可以用不同方式累計類別證據。 [McCallum 與 Nigam 的文字分類論文](https://www.cse.iitb.ac.in/~soumen/readings/papers/McCallumN1998event.pdf)
+
+1. 若要做單標籤教學實作，可先選兩個主題。用訓練文件建立詞彙表，分別製作有無出現的向量，以及記錄次數的向量。
+2. 用 `BernoulliNB` 處理前者，`MultinomialNB` 處理後者。比較對同一份驗證資料的結果，也可改動平滑參數觀察低頻詞的影響。
+3. 查看各主題的精確率與召回率。遇到誤判可以追查是否有少數頻繁重複的詞主導分類，或文章本身有跨主題內容。
+
+## 可直接執行的 Python 範例
+
+先安裝 `python -m pip install numpy scikit-learn`。用相同亂數種子產生圖中的兩群溫度、振動樣本，並保留四分之一的資料。這裡用 Gaussian Naive Bayes 處理連續測量值。
+
+```python
+import numpy as np
+from sklearn.metrics import accuracy_score, log_loss
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import GaussianNB
+
+rng = np.random.default_rng(9)
+class_a = rng.normal((-1.15, -0.1), (0.55, 1.05), size=(34, 2))
+class_b = rng.normal((0.8, 0.6), (1.03, 0.54), size=(34, 2))
+features = np.vstack((class_a, class_b))
+labels = np.repeat(["A", "B"], 34)
+x_train, x_test, y_train, y_test = train_test_split(
+    features, labels, test_size=0.25, stratify=labels, random_state=42
+)
+
+model = GaussianNB(var_smoothing=1e-9).fit(x_train, y_train)
+predictions = model.predict(x_test)
+probabilities = model.predict_proba(x_test)
+query = [[0.0, 0.8]]
+print("類別順序", model.classes_)
+print("每類的溫度及振動平均", model.theta_.round(3))
+print("待判樣本", model.predict(query)[0], model.predict_proba(query)[0].round(3))
+print(f"測試準確率 {accuracy_score(y_test, predictions):.3f}")
+print(f"測試對數損失 {log_loss(y_test, probabilities, labels=model.classes_):.3f}")
+```
+
+- `var_smoothing` 為估計出的變異加上小量，避免某個類別的某欄幾乎固定時，機率計算不穩定。可從預設值開始，在驗證資料比較 `1e-9、1e-7、1e-5` 的對數損失。
+- `priors` 可指定部署環境中已知的類別比例，按照 `classes_` 的排序提供。預設由訓練資料的類別頻率估計。
+- 準確率只看預測類別。對數損失會將過度自信的誤判反映在分數中。需要使用機率做決策時，可比較兩者。

@@ -2,7 +2,11 @@
 
 ## 介紹
 
-支援向量機可以用來分類，也有支援向量迴歸等變體。以二元分類為例，模型尋找一個能把兩個類別分開的決策邊界，並讓邊界兩側的間隔盡量大。影響分類邊界的訓練樣本稱為支援向量。
+把兩類標本放在一張散布圖上，可能有很多條線都能把它們分開。**支援向量機**（SVM）的做法是留出一道盡量寬的分隔帶。分隔帶中間是決策邊界，兩側各有一條間隔線。預測新樣本時，模型會看它位於中線哪一側。
+
+靠近間隔或違反間隔條件的訓練樣本會影響邊界，這些點稱為**支援向量**。若兩群有重疊，可以用軟間隔允許少量違反，並用參數 `C` 決定違反間隔時要付出多大的代價。這樣即使畫面中有跨到另一類的點，模型仍能學到分隔規則。
+
+有些樣本像內外兩個同心圓，直線難以分開。可用核函數在模型裡表達更靈活的相似關係，使邊界在原座標上看起來是曲線。線性 SVM 可以先用來看大致的分隔方向，RBF 等核則提供較彈性的類別邊界。下方的圖先用線性版本說明中線、間隔線和支援向量。 [scikit-learn SVM 說明](https://scikit-learn.org/stable/modules/svm.html)
 
 ## 架構
 
@@ -44,4 +48,42 @@ $$
 
 ## 應用實例與用法
 
-以機台狀態辨識為例，輸入一個時間窗的振動 RMS 與溫度，標籤為正常或已確認異常。可用 `make_pipeline(StandardScaler(), SVC(kernel="rbf"))` 讓縮放與分類一併擬合。用驗證資料共同選擇 `C`、`gamma` 和核函數，再用保留的機台批次評估誤報與漏報。若推論端需要把分數解讀成機率，應另行驗證機率校準的效果。
+### 辨識郵件上的手寫數字
+
+Cortes 與 Vapnik 在 SVM 論文中，用美國郵政資料庫的 `16 × 16` 手寫數字影像做實驗。每張圖被表示為像素資料，輸出是 0 到 9 的數字類別。論文比較不同次數的多項式核，也說明二元分隔方法如何組合成多類識別。 [Cortes 與 Vapnik 的原始論文](https://homepages.math.uic.edu/~lreyzin/papers/cortes95.pdf)
+
+1. 在教學實作中，可將對齊、縮放後的影像攤平成一列像素，加入同一個資料前處理流程，讓訓練與預測使用相同表示。
+2. 用線性模型建立基準，再比較 RBF 或多項式核。用驗證資料調整 `C` 和核參數，特別檢查相似筆跡是否還能分開。
+3. 在保留資料查看混淆矩陣，例如哪些「3」被誤判為「8」。若有書寫者識別資訊，可按書寫者分組評估，檢查模型遇到新筆跡時的表現。
+
+## 可直接執行的 Python 範例
+
+先安裝 `python -m pip install numpy scikit-learn`。程式用分界圖的十個座標以及線性 SVM。留一交叉驗證讓每筆資料都在未參與該輪訓練的情況下被預測。最後在完整資料上重新擬合，可以列出圖裡被圈起的支援向量。
+
+```python
+import numpy as np
+from sklearn.metrics import accuracy_score
+from sklearn.model_selection import LeaveOneOut, cross_val_predict
+from sklearn.svm import SVC
+
+features = np.array([
+    [0.70, 0.80], [1.40, 1.20], [2.15, 1.65], [1.65, 2.25], [2.40, 0.90],
+    [3.45, 2.55], [2.75, 3.25], [4.10, 3.10], [3.50, 3.75], [4.35, 2.40],
+])
+labels = np.repeat(["A", "B"], 5)
+model = SVC(kernel="linear", C=10)
+validation_predictions = cross_val_predict(model, features, labels, cv=LeaveOneOut())
+print(f"留一準確率 {accuracy_score(labels, validation_predictions):.2f}")
+
+model.fit(features, labels)
+query = [[2.8, 2.7]]
+decision_score = model.decision_function(query)[0]
+margin_width = 2.0 / np.linalg.norm(model.coef_[0])
+print("支援向量", model.support_vectors_)
+print(f"兩條間隔線的距離 {margin_width:.3f}")
+print(f"待判樣本 {model.predict(query)[0]}，決策分數 {decision_score:+.3f}")
+```
+
+- `C` 控制違反間隔的懲罰。在類別有重疊的資料上，可比較 `0.1、1、10` 對驗證表現和支援向量數的影響。
+- `kernel="rbf"` 可建立彎曲的邊界。此時可以用 `gamma="scale"` 當起點，與 `C` 一起調。換核後仍可讀 `decision_function`，上面依線性權重算間隔寬度的公式適用於線性模型。
+- 這組教學座標的兩軸尺度接近。真實感測資料若尺度不同，可用含 `StandardScaler` 的 `Pipeline` 在各訓練切分內估計縮放參數。

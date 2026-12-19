@@ -2,7 +2,11 @@
 
 ## 介紹
 
-PCA 是線性降維方法。它把多個原始欄位組合成少數新欄位，這些新欄位稱為主成分。第一主成分沿資料變異最大的方向，之後的成分依序找出與前面方向正交且可保留最多剩餘變異的方向。可用來觀察高維量測，也可將投影結果提供給下游模型。
+假設散布圖上的每個點都有兩個座標，但整群點大致沿著一條斜線排開。若我們只想用一個數字描述點的位置，可以沿斜線裝一把尺，記下每個點投影到尺上的刻度。**主成分分析**（PCA）將這個想法推廣到多個特徵。
+
+先用資料平均把點群移到中央，再尋找一個投影後最能保留原本散布差異的方向，這就是第一主成分。第二主成分在與第一個垂直的方向中找剩下最大的變異，以此類推。原本的各項特徵會一起參與組成這些新座標。
+
+只保存前幾個刻度，就能用較少的數值表達每筆資料。代價是垂直於保留方向的細節會在投影時丟失。例如很少出現的異常訊號在整批資料中的變異可能不大，仍然可能對辨識有用。一般可用解釋變異看保留了多少散布，再用重建或下游任務的評估確認這些維度夠不夠。 [scikit-learn PCA 說明](https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html)
 
 ## 架構
 
@@ -37,4 +41,43 @@ flowchart LR
 
 ## 應用實例與用法
 
-若想看面板資料的亮度與色度分布，可以先看各欄的單位與變異，再決定是否用 `StandardScaler`。用 `PCA(n_components=2)` 將資料投影成二維散布圖，之後對照量測批次與顏色標籤觀察。若用 PCA 當作分類模型的前處理，應在每個訓練切分內擬合 PCA，並用驗證分數選保留維度。某些變異小的方向仍可能對辨識瑕疵有用，投影後要以實際任務指標檢查。
+### 在少量座標中表達人臉影像
+
+Turk 與 Pentland 的 Eigenfaces 研究將大小對齊的人臉灰階影像攤成像素向量，從訓練照片找出影像變異的主要方向。每個方向重新排成影像後，呈現一種常見的整體明暗與外型變化。新照片可先減去平均臉，再投影成一組係數，然後在較低維的座標空間比較相似度。 [Turk 與 Pentland 的 Eigenfaces 論文](https://www.cs.utexas.edu/~grauman/courses/spring2007/395T/papers/turk_pentland_1991.pdf)
+
+1. 用尺寸、對齊方式一致的訓練影像估計平均與成分。將同一張保留圖以 5、20 或更多成分重建，觀察原圖中哪些細節逐步回來。
+2. 用保留影像的重建誤差比較成分數。若低維向量還要供下游分類使用，可同時評估分類結果。
+3. 注意排序依據是影像的總變異。光源方向如果主導訓練影像的差異，前面的成分也可能主要反映光照。
+
+## 可直接執行的 Python 範例
+
+先安裝 `python -m pip install numpy scikit-learn`。使用散布圖的 11 筆座標。先保留其中三筆，再用其餘資料學投影方向。降維效果用解釋變異與保留資料的重建誤差來觀察。
+
+```python
+import numpy as np
+from sklearn.decomposition import PCA
+from sklearn.metrics import mean_squared_error
+from sklearn.model_selection import train_test_split
+
+features = np.array([
+    [-2.50, -1.90], [-2.10, -1.50], [-1.70, -0.90], [-0.80, -0.90],
+    [-0.50, 0.20], [0.20, 0.05], [0.50, 0.70], [0.90, 0.45],
+    [1.20, 1.55], [1.90, 1.25], [2.35, 2.20],
+])
+x_train, x_test = train_test_split(features, test_size=3, random_state=42)
+query = [[1.20, 1.55]]
+
+for k in (1, 2):
+    model = PCA(n_components=k).fit(x_train)
+    projected = model.transform(x_test)
+    reconstructed = model.inverse_transform(projected)
+    query_coordinates = model.transform(query)
+    print(f"保留 {k} 維，解釋變異 {model.explained_variance_ratio_.sum():.2%}")
+    print("圖中指定點的主成分座標", query_coordinates.round(3))
+    print("指定點投影後的原座標", model.inverse_transform(query_coordinates).round(3))
+    print(f"測試重建 MSE {mean_squared_error(x_test, reconstructed):.4f}")
+```
+
+- `n_components` 可用固定的維度，也可在適用的求解方式下指定要保留的變異比例，例如 `PCA(n_components=0.95, svd_solver="full")`。
+- PCA 內部會依訓練資料的平均置中。當欄位的尺度差很多，可比較先標準化與保留原單位的成分結果。如果用 PCA 做分類前處理，將縮放和 PCA 放進訓練用 `Pipeline`。
+- 主成分方向的正負號可能隨訓練切分改變。用還原後的原座標和重建誤差對照圖比較容易。
