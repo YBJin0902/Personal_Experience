@@ -136,3 +136,5 @@ print(f"測試準確率：{accuracy_score(y_test, predictions):.3f}")
 ```
 
 換成面板量測資料時，可用同樣的比較流程，並查看每種顏色的辨識率和混淆矩陣。若同一塊面板有多次量測，可依面板切分資料，評估模型換到未見過的面板時表現如何。部署到板端前，再量測推論延遲、記憶體用量與模型大小。
+
+# [模型壓縮（Model Compression）](./Model_Compression/Readme.md)
